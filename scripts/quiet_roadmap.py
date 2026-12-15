@@ -412,6 +412,23 @@ def cmd_init(args: argparse.Namespace) -> None:
     run_quiet(["table", "view", "set", args.db_rel, "总览表格",
                "--sort", "状态", "--sort", "我已验收", "--sort", "开始时间:desc",
                "--order", "需求名称,状态,我已验收,分类,版本目标,验收文档,开始时间"])
+    run_quiet(["table", "view", "add", args.db_rel, "待我验收", "--kind", "grid"])
+    run_quiet(["table", "view", "set", args.db_rel, "待我验收",
+               "--where", "状态 = 已完成（待发版）", "--where", "我已验收 = false",
+               "--sort", "开始时间:desc",
+               "--order", "需求名称,状态,我已验收,分类,版本目标,验收文档,开始时间"])
+    run_quiet(["table", "view", "add", args.db_rel, "正在开发", "--kind", "grid"])
+    run_quiet(["table", "view", "set", args.db_rel, "正在开发",
+               "--where", "状态 = 开发中",
+               "--sort", "开始时间:desc",
+               "--order", "需求名称,状态,分类,版本目标,验收文档,开始时间",
+               "--hide", "我已验收"])
+    run_quiet(["table", "view", "add", args.db_rel, "还没开发", "--kind", "grid"])
+    run_quiet(["table", "view", "set", args.db_rel, "还没开发",
+               "--where", "状态 ~ 已计划,未规划,暂缓",
+               "--sort", "状态", "--sort", "开始时间:desc",
+               "--order", "需求名称,状态,分类,版本目标,验收文档,开始时间",
+               "--hide", "我已验收"])
     run_quiet(["table", "view", "add", args.db_rel, "开发看板", "--kind", "kanban"])
     run_quiet(["table", "view", "set", args.db_rel, "开发看板", "--stack", "状态", "--hide", "开始时间"])
     ver_view = f"{args.release_version} 待发版"
