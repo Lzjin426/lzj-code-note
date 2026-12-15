@@ -258,19 +258,24 @@ def cmd_upsert(args: argparse.Namespace) -> None:
         if not args.status or not args.category or not args.version:
             raise ValueError("Creating a new row requires --status, --category, and --version")
         start_val = args.start or local_now_minute()
-        run_quiet([
+        add_args = [
             "table", "add", args.db_rel,
             "--set", f"需求名称={args.title}",
             "--set", f"状态={args.status}",
             "--set", f"分类={args.category}",
             "--set", f"版本目标={args.version}",
             "--set", f"开始时间={start_val}",
-        ])
+        ]
+        if args.priority is not None:
+            add_args += ["--set", f"优先级={args.priority}"]
+        run_quiet(add_args)
     else:
         row_id = f"r{existing[0]}"
         set_args: list[str] = []
         if args.status:
             set_args += ["--set", f"状态={args.status}"]
+        if args.priority is not None:
+            set_args += ["--set", f"优先级={args.priority}"]
         if args.category:
             set_args += ["--set", f"分类={args.category}"]
         if args.version:
@@ -358,7 +363,7 @@ def cmd_check(args: argparse.Namespace) -> None:
             raise
         finally:
             conn_w.close()
-        run_quiet(["table", "view", "set", args.db_rel, "总览表格", "--sort", "状态", "--sort", "我已验收", "--sort", "开始时间:desc"])
+        run_quiet(["table", "view", "set", args.db_rel, "总览表格", "--sort", "状态", "--sort", "我已验收", "--sort", "优先级:desc", "--sort", "开始时间:desc"])
         print(f"Applied --fix (backup: {bak})")
 
     if issues:
@@ -379,7 +384,8 @@ def cmd_init(args: argparse.Namespace) -> None:
     run_quiet(["table", "rename", args.db_rel, title, args.table], allow_fail=True)
     run_quiet(["table", "field", "add", args.db_rel, "状态", "--type", "single_select",
                "--options", ",".join(n for n, _ in STATUS_SPEC), "--after", "需求名称"])
-    run_quiet(["table", "field", "add", args.db_rel, "我已验收", "--type", "checkbox", "--after", "状态"])
+    run_quiet(["table", "field", "add", args.db_rel, "优先级", "--type", "rating", "--format", "stars=3", "--after", "状态"])
+    run_quiet(["table", "field", "add", args.db_rel, "我已验收", "--type", "checkbox", "--after", "优先级"])
     run_quiet(["table", "field", "add", args.db_rel, "分类", "--type", "single_select",
                "--options", ",".join(n for n, _ in CATEGORY_SPEC), "--after", "我已验收"])
     run_quiet(["table", "field", "add", args.db_rel, "版本目标", "--type", "text", "--after", "分类"])
@@ -396,7 +402,7 @@ def cmd_init(args: argparse.Namespace) -> None:
         cur.execute(f'ALTER TABLE "{args.table}" ADD COLUMN "验收文档" TEXT')
         fid = int.from_bytes(os.urandom(6), "big")
         cur.execute(
-            "INSERT INTO _fields (id, table_id, table_name, name, position, type, options, description) VALUES (?, ?, ?, '验收文档', 5, 'note', '{}', '')",
+            "INSERT INTO _fields (id, table_id, table_name, name, position, type, options, description) VALUES (?, ?, ?, '验收文档', 6, 'note', '{}', '')",
             (fid, tid, args.table),
         )
         enforce_select_specs(conn, args.table)
@@ -410,33 +416,34 @@ def cmd_init(args: argparse.Namespace) -> None:
 
     run_quiet(["table", "view", "rename", args.db_rel, "表格视图", "总览表格"], allow_fail=True)
     run_quiet(["table", "view", "set", args.db_rel, "总览表格",
-               "--sort", "状态", "--sort", "我已验收", "--sort", "开始时间:desc",
-               "--order", "需求名称,状态,我已验收,分类,版本目标,验收文档,开始时间"])
+               "--sort", "状态", "--sort", "我已验收", "--sort", "优先级:desc", "--sort", "开始时间:desc",
+               "--order", "需求名称,状态,优先级,我已验收,分类,版本目标,验收文档,开始时间"])
     run_quiet(["table", "view", "add", args.db_rel, "待我验收", "--kind", "grid"])
     run_quiet(["table", "view", "set", args.db_rel, "待我验收",
                "--where", "状态 = 已完成（待发版）", "--where", "我已验收 = false",
-               "--sort", "开始时间:desc",
-               "--order", "需求名称,状态,我已验收,分类,版本目标,验收文档,开始时间"])
+               "--sort", "优先级:desc", "--sort", "开始时间:desc",
+               "--order", "需求名称,状态,优先级,我已验收,分类,版本目标,验收文档,开始时间"])
     run_quiet(["table", "view", "add", args.db_rel, "正在开发", "--kind", "grid"])
     run_quiet(["table", "view", "set", args.db_rel, "正在开发",
                "--where", "状态 = 开发中",
-               "--sort", "开始时间:desc",
-               "--order", "需求名称,状态,分类,版本目标,验收文档,开始时间",
+               "--sort", "优先级:desc", "--sort", "开始时间:desc",
+               "--order", "需求名称,状态,优先级,分类,版本目标,验收文档,开始时间",
                "--hide", "我已验收"])
     run_quiet(["table", "view", "add", args.db_rel, "还没开发", "--kind", "grid"])
     run_quiet(["table", "view", "set", args.db_rel, "还没开发",
                "--where", "状态 ~ 已计划,未规划,暂缓",
-               "--sort", "状态", "--sort", "开始时间:desc",
-               "--order", "需求名称,状态,分类,版本目标,验收文档,开始时间",
+               "--sort", "状态", "--sort", "优先级:desc", "--sort", "开始时间:desc",
+               "--order", "需求名称,状态,优先级,分类,版本目标,验收文档,开始时间",
                "--hide", "我已验收"])
     run_quiet(["table", "view", "add", args.db_rel, "开发看板", "--kind", "kanban"])
-    run_quiet(["table", "view", "set", args.db_rel, "开发看板", "--stack", "状态", "--hide", "开始时间"])
+    run_quiet(["table", "view", "set", args.db_rel, "开发看板",
+               "--stack", "状态", "--sort", "优先级:desc", "--sort", "开始时间:desc", "--hide", "开始时间"])
     ver_view = f"{args.release_version} 待发版"
     run_quiet(["table", "view", "add", args.db_rel, ver_view, "--kind", "grid"])
     run_quiet(["table", "view", "set", args.db_rel, ver_view,
                "--where", f"版本目标 = {args.release_version}",
-               "--sort", "状态", "--sort", "我已验收", "--sort", "开始时间:desc",
-               "--order", "需求名称,状态,我已验收,分类,验收文档,开始时间",
+               "--sort", "状态", "--sort", "我已验收", "--sort", "优先级:desc", "--sort", "开始时间:desc",
+               "--order", "需求名称,状态,优先级,我已验收,分类,验收文档,开始时间",
                "--hide", "版本目标"])
     print(f"Initialized {args.db_rel} cleanly (backup: {bak})")
 
@@ -452,6 +459,7 @@ def main() -> None:
     u = sub.add_parser("upsert", help="Create or update one roadmap row + acceptance doc + native note link")
     u.add_argument("--title", required=True, help="Exact 需求名称 (matches existing row to avoid duplicates)")
     u.add_argument("--status", help="已完成（待发版）/开发中/已计划/未规划/暂缓/已上线/已废弃")
+    u.add_argument("--priority", type=int, choices=[1, 2, 3], help="星级优先级（1-3 颗星，3 最高；不传则保持原值）")
     u.add_argument("--category", help="新功能/UI&UX/Bug/调整")
     u.add_argument("--version", help="e.g. v0.1.2 / 官网与商店 / v0.1.3+")
     u.add_argument("--start", help="YYYY-MM-DD HH:mm (defaults to current minute on create)")

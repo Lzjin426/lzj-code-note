@@ -3,8 +3,8 @@
 An agent skill for maintaining a **Quiet.md** database-backed development roadmap and visual before/after acceptance archive (inspired by Linear, built natively on local Quiet `.sqlite` + `.xml` notes).
 
 ## Features
-- **Clean 7-column schema** with semantic colors (zero visual noise) and 3-level auto-sort (`状态 → 我已验收 → 开始时间倒序`).
-- **3 canonical views**: 总览表格 / 开发看板 (Kanban) / `<version> 待发版`.
+- **Clean 8-column schema** with semantic colors, 3-star `优先级` rating (`stars=3`), and 4-level auto-sort (`状态 → 我已验收 → 优先级倒序 → 开始时间倒序`).
+- **6 canonical views**: 总览表格 / 开发看板 (Kanban) / `<version> 待发版` / 待我验收 / 正在开发 / 还没开发.
 - **Safe, atomic `note` linking (`scripts/quiet_roadmap.py`)**: validates files on disk, saves timestamped backups, writes Quiet's documented `_meta.readme` relative path atomically, runs `PRAGMA integrity_check`, and verifies via `quiet table` readback.
 - **Anti-duplication & strict human sign-off**: follow-up fixes merge into the original row and doc; agents never auto-check `我已验收`.
 - **Version & update check**: mirrors `lzj-push-code` (`VERSION`, `scripts/check_update.py`, `scripts/check_push_version.py`).
