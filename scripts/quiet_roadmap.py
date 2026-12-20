@@ -206,11 +206,18 @@ def cmd_upsert(args: argparse.Namespace) -> None:
 
     # Check if row already exists (by exact 需求名称)
     conn_ro = sqlite3.connect(f"file:{args.db_path}?mode=ro", uri=True)
-    existing = conn_ro.execute(
+    existing_rows = conn_ro.execute(
         f'SELECT id, "验收文档" FROM "{args.table}" WHERE "需求名称" = ?',
         (args.title,),
-    ).fetchone()
+    ).fetchall()
     conn_ro.close()
+    if len(existing_rows) > 1:
+        raise RuntimeError(
+            f"需求名称 {args.title!r} has {len(existing_rows)} matching rows. "
+            "Resolve duplicates before writing."
+        )
+    existing = existing_rows[0] if existing_rows else None
+    action = "复用已有条目" if existing else "新建条目"
 
     # Determine target doc path (relative to DB folder)
     docs_sub = os.path.basename(args.docs_dir.rstrip("/"))
@@ -317,7 +324,7 @@ def cmd_upsert(args: argparse.Namespace) -> None:
 
     # Official readback check via `quiet table`
     _, out, _ = run_quiet(["table", args.db_rel, "--where", f"需求名称 = {args.title}"])
-    print(f"OK (backup: {bak})\n{out}")
+    print(f"OK: {action} | title={args.title!r} | backup={bak}\n{out}")
 
 
 def cmd_check(args: argparse.Namespace) -> None:
